@@ -1,6 +1,7 @@
 require"invoke.Invoke"
 local Writing = require "invoke.Writing"
 
+local LOGGING = false
 
 ---@class DB<N,K,H,F>
 ---@field keyname `N`
@@ -132,13 +133,16 @@ end
 function DB:add(record)
     
     self.was_updated = true
-    logTable(record)
+    -- logTable(record)
     local hash = self:gethash(record)
     local t = Utils.table.getDefaultEmptyInit(self.data,hash)
     for key, value in pairs(record) do
         local old = t[key]
         self:update_indexing(t,hash,key,old,value)
         t[key] = value
+    end
+    if LOGGING then
+        logTable(t)
     end
     return t
 end
@@ -187,28 +191,36 @@ function Utils.world.isChunkLoaded(chunkString)
     return world.isChunkLoaded(Utils.world.chunkToVector(chunkString))
 end
 
-local TradeData = {}
+TradeData = {}
 
-TradeData.database = DB.create("pos",Utils.vectorHash)
-:setup_index("updated_or_chunk",nil,"string|true")
-:setup_index("sells",nil,"Item string")
-:setup_index("buys",nil,"Item string")
-:inform_field("price","number")
-:inform_field("price_per","number")
-:inform_field("amount","number")
-:inform_field("stock","number")
-:inform_field("coins","number") -- coin inventory. relevant for buying.
-:inform_field("desc","string") -- would be used to store extra info about the item.
-:setup_index("owner",nil,"uuid string")
--- :setup_index("owner",function (t)
---     return client.intUUIDToString(table.unpack(t))
--- end,"uuid string")
-:setup_index("section",nil,"string concatenated")
-:setup_index("shop",nil,"string")
-:setup_index("currency",nil,"Item string")  -- nil means spurs
-:inform_field("error","string")
-:inform_field("block","string")
+function TradeData.newDatabase()
+    return DB.create("pos",Utils.vectorHash)
+        :setup_index("updated_or_chunk",nil,"string|true")
+        :setup_index("sells",nil,"Item string")
+        :setup_index("buys",nil,"Item string")
+        :inform_field("price","number")
+        :inform_field("price_per","number")
+        :inform_field("amount","number")
+        :inform_field("stock","number")
+        :inform_field("coins","number") -- coin inventory. relevant for buying.
+        :inform_field("desc","string") -- would be used to store extra info about the item.
+        :setup_index("owner",nil,"uuid string")
+        -- :setup_index("owner",function (t)
+        --     return client.intUUIDToString(table.unpack(t))
+        -- end,"uuid string")
+        :setup_index("section",nil,"string concatenated")
+        :setup_index("shop",nil,"string")
+        :setup_index("currency",nil,"Item string")  -- nil means spurs
+        :inform_field("error","string")
+        :inform_field("block","string")
 
+end
+
+TradeData.database = TradeData.newDatabase()
+
+function TradeData.RESET_DATABASE()
+    TradeData.database = TradeData.newDatabase()
+end
 
 
 local LoadedChunks = {}
@@ -355,7 +367,7 @@ TradeData.reads["create:clipboard"] = function (block)
         local shop1 = line:match("^%s*shop%s*(.-)%s*$")
         if shop1 then
             shop = shop1
-            section = nil
+            section = (shop or "") .. "|"
         else
             local section1 = line:match("^%s*section%s*(.-)%s*$")
             if section1 then
@@ -439,9 +451,9 @@ function TradeData.tryChunks()
         if chunk ~= true then
             if Utils.world.isChunkLoaded(chunk) then
 
-                TradeData.onNewChunk(chunk,value)
-
-                if not Utils.table.any(value) then -- clears empty indexing groups
+                TradeData.onNewChunk(chunk,value) -- shouldn't this return
+                
+                if not next(value) then -- clears empty indexing groups
                     q[chunk] = nil
                 else
                 end 
@@ -453,6 +465,11 @@ end
 
 
 
+---@param delta number
+---@param block BlockState?
+---@param item ItemStack?
+---@param entity Entity?
+---@param mode any
 function TradeData.skull_render(delta, block, item, entity, mode)
     -- if Utils.tick.first_frame() then
     -- if player:isLoaded() and player:isSneaking() then
@@ -462,11 +479,15 @@ function TradeData.skull_render(delta, block, item, entity, mode)
     --         log(block.properties)
     --     end
     -- end
-    if not Utils.tick.first_frame_for("TradeData") then return end
     if block then
-        TradeData.tryChunks()
         local pos = block:getPos()
+        local vh = Utils.vectorHash(pos)
+        if not Utils.tick.first_frame_for(vh) then return end
         TradeData.registerCoord(pos + vec(0,1,0))
+
+        
+
+        TradeData.tryChunks()
         if TradeData.database.was_updated then
             TradeData.database.was_updated = false
             Invoke:setVariable("!TradeData",TradeData.database)
@@ -476,3 +497,5 @@ function TradeData.skull_render(delta, block, item, entity, mode)
 end
 
 events.SKULL_RENDER:register(TradeData.skull_render)
+
+return TradeData

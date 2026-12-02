@@ -77,33 +77,71 @@ Ccom.tracking.plot_root:setPos(0,16,0)
 --     Ccom.tracking.plot_root:moveTo(s)
 -- end)
 Ccom.tracking.plots_count = 0
+Ccom.tracking.plot_loop_width = 32
+Ccom.tracking.plot_loop_width_scale = 2
+Ccom.tracking.plot_size = 100
 
+local txt = textures:newTexture("plot_sprite",1,1)
+txt:fill(0,0,1,1,vec(1,1,1,1))
 function Ccom.tracking.newPlot(key)
-    
-    local prefab = models:newPart("PlotPrefab"):remove()
-    prefab:newText("text"):setText(toJson{color="#FF00FF", text = "."})
+
+    local rvec = vec(math.random(),math.random(),math.random())
+    local color = vectors.rgbToHex(rvec)
     local plt = Ccom.tracking.plot_root:newPart(key)
-    plt:setPos(0,0,Ccom.tracking.plots_count * 16)
-    plt:newText("name"):setText(key)
-    Ccom.tracking.plots[key] = Plot.new(plt,key,prefab)
-    Ccom.tracking.plots[key].scale = 1
+    local prefab = plt:newPart("PlotPrefab"):remove()
+    prefab:newPart("child")--:newText("text"):setText(toJson{color="#"..color, text = "."})
+    prefab.child:newSprite("spr"):texture(txt,1,1):color(rvec)
+    plt:newText("name"):setText(key):setAlignment("RIGHT")
+    plt:setPos(Ccom.tracking.plots_count * vec(0,0,-0.1))
+    -- plt:setPos(Ccom.tracking.plots_count * vec(-48,0,1))
+    if Ccom.tracking.plots_count == 0 then
+        Rect(vec(0,0,1),vec(Ccom.tracking.plot_loop_width*Ccom.tracking.plot_loop_width_scale,Ccom.tracking.plot_size,16)):setCornerBlockTo(plt:newBlock("border"):block("minecraft:glass"))
+    end
+    Ccom.tracking.plots[key] = Plot.new(plt,key,prefab,Ccom.tracking.plot_size)
+    Ccom.tracking.plots[key].scale = Ccom.tracking.plot_loop_width_scale
     Ccom.tracking.plots_count = Ccom.tracking.plots_count + 1
+end
+
+---comment
+---@param name string
+---@param entity Entity
+function Ccom.tracking.parseTrackerComponents(name,entity)
+    local vel = entity:getVelocity()
+    local pos = entity:getPos()
+    local out = {}
+    local head, rest = string.match(name,"^([^%:]*)%:(.*)$")
+    if not head then
+        local p = pos.z % Ccom.tracking.plot_loop_width
+        local v = vel.z
+        return {{name,v},{name.."pos",p}}
+    end
+
+    for v, xyz in string.gmatch(rest,"(v?)([xyz])") do
+        local p = pos[xyz]
+        p = p % Ccom.tracking.plot_loop_width
+        table.insert(out,{head .. xyz,p})
+        if v ~= "" then
+            table.insert(out,{head .. v .. xyz,vel[xyz]})
+        end
+    end
+    return out
+
 end
 
 function Ccom.tracking.plotEntities(entities)
     
     for key, entity in pairs(entities) do
-        local vel = entity:getVelocity()
-        local pos = entity:getPos()
-        local p = pos.z % 20
-        local v = vel.z * 20
-        local key2 = key .. "pos"
-        if not Ccom.tracking.plots[key] then
-            Ccom.tracking.newPlot(key)
-            Ccom.tracking.newPlot(key2)
+        ---@cast entity Entity
+        local dt = Ccom.tracking.parseTrackerComponents(key,entity)
+        for index, value in ipairs(dt) do
+            local k = value[1]
+            local v = value[2]
+            if not Ccom.tracking.plots[k] then
+                Ccom.tracking.newPlot(k)
+            end
+            Ccom.tracking.plots[k]:write(v)
+
         end
-        Ccom.tracking.plots[key]:write(v)
-        Ccom.tracking.plots[key2]:write(p)
     end
     return entities
 end

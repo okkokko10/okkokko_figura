@@ -263,10 +263,12 @@ end
 
 --- clears this property from this and its ancestors
 ---@param textHierarchy TextHierarchy?
-function InsertText.clearPropagateAncestors(textHierarchy,property)
+---@param property any
+---@param value any
+function InsertText.clearPropagateAncestors(textHierarchy,property,value)
     if textHierarchy then
-        textHierarchy[property] = nil
-        InsertText.clearPropagateAncestors(textHierarchy._parent,property)
+        textHierarchy[property] = value
+        InsertText.clearPropagateAncestors(textHierarchy._parent,property,value)
     end
     
 end
@@ -626,7 +628,8 @@ function InsertText.init(state,textHierarchy_,child_name, matrix,matrix_offset)
                 state,
                 textHierarchy,
                 name,
-                matrix_children
+                matrix_children,
+                matrix_offset
             )
         end
     end

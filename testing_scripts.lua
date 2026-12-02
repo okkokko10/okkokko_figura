@@ -1,5 +1,5 @@
 
-local START_WITH_TESTING_PART = true
+local START_WITH_TESTING_PART = false
 
 require"redo.Grab"
 

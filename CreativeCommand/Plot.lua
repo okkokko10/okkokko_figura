@@ -28,9 +28,9 @@ Plot.prefab:newPart("child"):newText("text"):setText(".")
 ---comment
 ---@param part ModelPart
 ---@return Plot plot
-function Plot.new(part,name, prefab)
+function Plot.new(part,name, prefab,size)
 
-    local out = setmetatable({part = part, name= name, parts = {}, pointer = 1, prefab = prefab},Plot)
+    local out = setmetatable({part = part, name= name, parts = {}, pointer = 1, prefab = prefab, size = size},Plot)
     out:init()
     return out
 
@@ -40,7 +40,7 @@ end
 
 function Plot:init()
     for i = 1, self.size do
-        local p = Plot.prefab:copy((self.name or "")..tostring(i))
+        local p = self.prefab:copy((self.name or "")..tostring(i))
         self.parts[i] = p
         self.part:addChild(p)
     end

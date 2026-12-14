@@ -211,9 +211,11 @@ end
 ---comment
 ---@param partID ID<ModelPart>? to swap with. defaults to Freecam parent
 ---@param stay boolean? keep the part where it is
-function Ccom.playerSwap(partID,stay)
+---@param bring boolean? keep the player where it is, and bring the part to the player
+---@param playerReferenceFrameID ID<ModelPart>? the new parent of the part.
+function Ccom.playerSwap(partID,stay,bring, playerReferenceFrameID)
     partID = partID or Freecam.ParentID()
-    if AnchorAffix.info.isChildOf(partID,  "Disabled") then
+    if (not bring) and AnchorAffix.info.isChildOf(partID,  "Disabled") then
         log("trying to teleport to disabled")
         return
     end
@@ -223,7 +225,9 @@ function Ccom.playerSwap(partID,stay)
     -- local pp = player:getPos(client.getFrameTime())
 
     -- log(p)
-    Ccom.teleportEyes(p)
+    if not bring then
+        Ccom.teleportEyes(p)
+    end
 
     if stay then return end
 
@@ -231,7 +235,7 @@ function Ccom.playerSwap(partID,stay)
     local dp = m:inverted():apply(pp)
     local nm = m * matrices.translate4(dp)
     --- m * matrices.translate4(m:invert():apply(pp))
-    AnchorAffix.complex.affixInPlace(partID,nil,nm)
+    AnchorAffix.complex.affixInPlace(partID,playerReferenceFrameID,nm)
 
 
 end

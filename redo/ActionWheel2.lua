@@ -25,21 +25,30 @@ page:newAction()
         action_wheel:setPage(mainPage)
     end)
 
+
+Keybind_ctrl = keybinds:newKeybind("ctrl","key.keyboard.left.control",true)
+
 page:newAction()
-    :title("Freecam \ntp     ^\noff  < > on\nswap v")
+    :title("Freecam \ntp     ^\noff  < > on\nswap v\n\n to player <<")
     :item("minecraft:glass_pane")
     :hoverColor(0.9,0.9,0.9)
     :onRightClick(function()
         Freecam.enable()
-        pings.setFC(true)
+        -- pings.setFC(true)
     --   pings.setGizmo("cameraTracking",true)
     end)
     :onLeftClick(function()
-        Freecam.disable()
+        --- if ctrl is held, bring freecam to player.
+        if Keybind_ctrl:isPressed() then
+            Freecam.toPlayer()
+        else
+            Freecam.disable()
+        end
     end)
     :onScroll(function (dir)
-        Ccom.playerSwap(nil,dir==1)
-        Freecam.disable()
+        Freecam.playerSwap(dir==1)
     end)
 
 return page
+
+--- 20495382 125 20687874

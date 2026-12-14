@@ -2,19 +2,30 @@
 
 local TARGET_ORIGINAL = true
 local TARGET_ALWAYS = false
-local TARGET_REQUIRE_HOLDING = false
+local TARGET_HOLDING = false
 local TARGET_SNEAK = true
 local PREVIEW_BLOCK_TARGET = false
 local EXTRA_HEIGHT = 0
-local ENABLE_AVATARS = true
+
+
+local AVATARS_ALWAYS = false
+local AVATARS_HOLDING = false
+local AVATARS_SNEAK = true
+
 local VISIBLE_OTHERS = true
 local AVATAR_HOLD_ITEM = true
 
 
 --- todo: make the entity and block not flip. (flip offhand for entity)
 
-Mirroring = {}
 
+--- todo: initialize only when necerrary. Allow for multiple mirrors.
+---     potentially abstract the mirroring to arbitrary indices, and use 1-9 for the hotbar.
+
+local Mirroring = {}
+
+
+Mirroring.DISABLE = false
 
 ---xzf
 ---@type Matrix4[]
@@ -74,6 +85,14 @@ Mirroring.original = Mirroring.rootRight:newPart("original")
 ---@type EntityTask
 Mirroring.plr = nil
 
+function Mirroring.update_plr(item_id)
+    Mirroring.plr:setNbt("minecraft:vex",toJson{
+        HandItems = {{id = item_id or nil},{id = "create:wand_of_symmetry"}}
+    })
+    
+end
+
+
 Mirroring.old_hand = nil
 function Mirroring.update_hand(item_id)
     if item_id == Mirroring.old_hand then
@@ -81,9 +100,7 @@ function Mirroring.update_hand(item_id)
     end
     Mirroring.old_hand = item_id
     if AVATAR_HOLD_ITEM then
-        Mirroring.plr:setNbt("minecraft:vex",toJson{
-        HandItems = {{id = item_id or nil},{id = "create:wand_of_symmetry"}}
-    })
+        Mirroring.update_plr(item_id)
     end
     if PREVIEW_BLOCK_TARGET then
         Mirroring.target:item(item_id or "minecraft:white_stained_glass")
@@ -97,10 +114,8 @@ function Mirroring._init_plr()
     Mirroring.plr = plr
     Mirroring.entity = Mirroring.reflection.player.flip.entity
 
+    Mirroring.update_plr()
     
-    Mirroring.plr:setNbt("minecraft:vex",toJson{
-        HandItems = {{},{id = "create:wand_of_symmetry"}}
-    })
 
     plr:setRot(0,180,0)
     :setOverlay(10,15)
@@ -127,19 +142,7 @@ Mirroring._init_plr()
 
 function Mirroring.flips(mat)
     Mirroring.reflection.target.flip:setMatrix(mat)
-    -- Mirroring.reflection.player.flip:setMatrix(mat)
-    
 end
-
--- function Mirroring.rootRight.preRender()
---     Mirroring.reflection.target.flip:setMatrix(matrices.mat4())
---     -- Mirroring.reflection.player.flip:setMatrix(matrices.mat4())
-
--- end
--- function Mirroring.rootFlipped.preRender()
---     Mirroring.reflection.target.flip:setMatrix(Mirroring.reflect_matrices[1])
---     -- Mirroring.reflection.player.flip:setMatrix(Mirroring.reflect_matrices[1])
--- end
 
 
 
@@ -224,30 +227,21 @@ function Mirroring.fromSymmetry(tag)
     ---@type 0|1
     local orientation_index = d["orientation_index"]
     local p = d["position"]
-    ---@type Vector3
-    local position = p and vec(table.unpack(p))
     local x,y,z = table.unpack(p)
-
-
     local bitmask = (Mirroring.planes[tp] or {})[orientation_index]
     return bitmask,x,y,z
-    
-    -- Mirroring.setMirror(position,bitmask or 0)
-
-    
-    -- return true
-
-    
-
-
-
-    
 end
+
 
 
 --- idea: make generic, such that all things that check the hotbar use the same one
 function Mirroring.fromHotbar()
-    local inventory = player:getNbt().Inventory
+    local s, nbt = pcall(player.getNbt,player)
+    if not s then
+        Utils.meta.log_once("player.getNbt",nbt)
+        return
+    end
+    local inventory = nbt.Inventory
     if not inventory then return end
     for i = 1, 9 do
         local item = inventory[i]
@@ -270,7 +264,7 @@ pings.setMirror = Mirroring.setMirror
 
 function Mirroring.setPing(bitmask,x,y,z)
     -- log(bitmask,x,y,z)
-    if VISIBLE_OTHERS then
+    if VISIBLE_OTHERS and not Mirroring.DISABLE then
         pings.setMirror(bitmask,x,y,z)
         
     else
@@ -311,7 +305,7 @@ end
 Mirroring.root:setMidRender(function (delta, context, part)
     if not player:isLoaded() then return end
 
-    if not (Mirroring.slOriginMatrixLerp and Mirroring.slOriginMatrixLerp.loaded and Mirroring.pos) then
+    if Mirroring.DISABLE or not (Mirroring.slOriginMatrixLerp and Mirroring.slOriginMatrixLerp.loaded and Mirroring.pos) then
         Mirroring.root.root:setVisible(false)
         -- todo: should make it invisible
         return
@@ -328,7 +322,7 @@ Mirroring.root:setMidRender(function (delta, context, part)
 
     local player_matrix = matrices.scale4(1/16):translate(player:getPos(delta) + vec(0,player:getEyeHeight() + EXTRA_HEIGHT,0))
 
-    if ENABLE_AVATARS then
+    if (AVATARS_ALWAYS or (AVATARS_HOLDING and holding_wand) or (AVATARS_SNEAK and player:isSneaking())) then
         Mirroring.reflection.player:setVisible(true)
         local root_matrix = part:partToWorldMatrix()
         Mirroring.player_difference = root_matrix:inverted() * player_matrix
@@ -353,7 +347,7 @@ Mirroring.root:setMidRender(function (delta, context, part)
 
 
     local target, hit_pos, side = player:getTargetedBlock(true)
-    if target and target:getID() ~= "minecraft:air" and (TARGET_ALWAYS or (TARGET_REQUIRE_HOLDING and holding_wand) or (TARGET_SNEAK and player:isSneaking())) and (Mirroring.bitmask ~= 0) then
+    if target and target:getID() ~= "minecraft:air" and (TARGET_ALWAYS or (TARGET_HOLDING and holding_wand) or (TARGET_SNEAK and player:isSneaking())) and (Mirroring.bitmask ~= 0) then
         Mirroring.target:setVisible(true)
         local side_dir = Direction.toVector(side)
 

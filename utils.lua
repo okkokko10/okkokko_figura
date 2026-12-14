@@ -515,6 +515,8 @@ end
 ---@package
 Utils.table._kmode = {__mode='k'}
 
+---a table with weak keys, such that if the key is garbage collected, the value is removed as well. -AI
+---@return table
 function Utils.table.kmode()
     return setmetatable({},Utils.table._kmode)
 end
@@ -749,6 +751,32 @@ function Utils.tick.test_order()
 
 
 end
+
+
+Utils.meta = {}
+
+local _first = Utils.table.kmode()
+---returns true if this is the first time this function has been called with this object. -ai
+---@param obj any
+---@return boolean
+function Utils.meta.first_for(obj)
+  if not _first[obj] then
+    _first[obj] = true
+    return true
+  else
+    return false
+  end
+end
+
+--- logs a message once and suppresses further logs for the same situation.
+---@param situation any
+---@param ... any
+function Utils.meta.log_once(situation,...)
+  if Utils.meta.first_for(situation) then
+    log(situation,...)
+  end
+end
+
 
 -- Utils.tick.test_order()
 

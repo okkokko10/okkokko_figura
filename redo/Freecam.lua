@@ -53,6 +53,24 @@ function Freecam.onInit(f)
     return Utils.ID.init("Freecam",f)
 end
 
+function Freecam.playerSwap(stay)
+    Ccom.playerSwap(Freecam.ParentID(),stay)
+    Freecam.disable()
+end
+
+function Freecam.toPlayer()
+    local newReferenceFrameID
+    if AnchorAffix.info.isChildOf(Freecam.ParentID(), "Disabled") then
+        newReferenceFrameID = "World"
+    end
+    Ccom.playerSwap(Freecam.ParentID(),false, true, newReferenceFrameID)
+end
+
+-- function Freecam.onEnableUninitialized()
+--     Freecam.toPlayer()
+-- end
+
+
 local head = models:newPart("head","HEAD")
 
 

@@ -21,6 +21,7 @@ local AVATAR_HOLD_ITEM = true
 
 --- todo: initialize only when necerrary. Allow for multiple mirrors.
 ---     potentially abstract the mirroring to arbitrary indices, and use 1-9 for the hotbar.
+--- have mirrored parts be located at player coords and their mirrors wrt an axis.
 
 local Mirroring = {}
 
@@ -163,11 +164,14 @@ for i = 1, 7 do
 
 end
 
+--- mirror slots, each slot corresponds to a hotbar slot
+Mirroring.slots = {}
+
 
 ---@type LerpMatrix
 Mirroring.slOriginMatrixLerp = {current = matrices.mat4()}
 
-function Mirroring.setMirror(bitmask,x,y,z)
+function Mirroring.setMirror(slot,bitmask,x,y,z)
     local pos = x and vec(x,y or 0,z or 0)
     
     if pos and pos ~= Mirroring.pos then
@@ -176,12 +180,12 @@ function Mirroring.setMirror(bitmask,x,y,z)
         
     end
 
-    Mirroring.setActive(bitmask or 0)
+    Mirroring.setActive(slot,bitmask or 0)
 
 end
 
 ---@param bitmask integer
-function Mirroring.setActive(bitmask)
+function Mirroring.setActive(slot,bitmask)
     if Mirroring.bitmask ~= bitmask then
         Mirroring.bitmask = bitmask
         for i = 1, 7 do
@@ -194,7 +198,7 @@ function Mirroring.setActive(bitmask)
 end
 
 function Mirroring.setNone()
-    return Mirroring.setMirror(0)
+    return Mirroring.setMirror(0, 0)
 end
 
 
@@ -233,7 +237,6 @@ function Mirroring.fromSymmetry(tag)
 end
 
 
-
 --- idea: make generic, such that all things that check the hotbar use the same one
 function Mirroring.fromHotbar()
     local s, nbt = pcall(player.getNbt,player)
@@ -243,6 +246,7 @@ function Mirroring.fromHotbar()
     end
     local inventory = nbt.Inventory
     if not inventory then return end
+    local out = {}
     for i = 1, 9 do
         local item = inventory[i]
         if item and item.Slot and item.Slot >=0 and item.Slot < 9 then -- item is in hotbar
@@ -250,25 +254,27 @@ function Mirroring.fromHotbar()
                 Mirroring.wand = item
                 local bitmask, x, y, z = Mirroring.fromSymmetry(item.components)
                 if bitmask then
-                    return bitmask, x, y, z
+                    out[item.Slot] = {bitmask = bitmask, x = x, y = y, z = z}
+                    -- return bitmask, x, y, z
                 end
             end
 
         end
     end
-    return nil, nil, nil, nil
+    return out
+    -- return nil, nil, nil, nil
     
 end
 
 pings.setMirror = Mirroring.setMirror
 
-function Mirroring.setPing(bitmask,x,y,z)
+function Mirroring.setPing(slot,bitmask,x,y,z)
     -- log(bitmask,x,y,z)
     if VISIBLE_OTHERS and not Mirroring.DISABLE then
-        pings.setMirror(bitmask,x,y,z)
+        pings.setMirror(slot,bitmask,x,y,z)
         
     else
-        Mirroring.setMirror(bitmask,x,y,z)
+        Mirroring.setMirror(slot,bitmask,x,y,z)
         
     end
     
@@ -278,21 +284,23 @@ end
 Mirroring.old_values = {}
 function Mirroring.update()
     if not player:isLoaded() then return end
-    local bitmask, x, y, z = Mirroring.fromHotbar()
-    if 
-        Mirroring.old_values.bitmask == bitmask and 
-        Mirroring.old_values.x == x and 
-        Mirroring.old_values.y == y and 
-        Mirroring.old_values.z == z then 
-    else
-        Mirroring.old_values.bitmask = bitmask
-        Mirroring.old_values.x = x
-        Mirroring.old_values.y = y
-        Mirroring.old_values.z = z
-        Mirroring.setPing(bitmask,x,y,z)
+    local slots = Mirroring.fromHotbar()
+    if not slots then return end
+
+    for slot, old_data in pairs(Mirroring.old_values) do
+        if not slots[slot] then
+            Mirroring.old_values[slot] = nil
+            Mirroring.setPing(slot,0)
+        end
     end
 
-
+    for slot, data in pairs(slots) do
+        if not (Mirroring.old_values[slot] and Utils.table.equals(Mirroring.old_values[slot],data)) then
+            Mirroring.old_values[slot] = data
+            local bitmask, x, y, z = data.bitmask, data.x, data.y, data.z
+            Mirroring.setPing(slot,bitmask,x,y,z)
+        end
+    end
 end
 
 

@@ -256,6 +256,14 @@ end)
     text = "is value equal to rest"
 }
 
+
+
+Invoke:registerByValue("parseJson",function (self, rest, input)
+    return parseJson(input)
+    
+end)
+
+
 Invoke:registerByValue("keyvalue",function (self, rest, input)
     local tbl = input
     if not tbl then return end
@@ -365,6 +373,16 @@ end):addDoc{
     text = "copies the contents of the input array into a new array or the array variable <rest>, then returns that array"
 }
 
+
+
+Invoke:registerWithArgs("extend",{"array","values"}, function (self, rest, input)
+    self:isMutableAssertion(input.array)
+    Utils.table.move(input.values,1,#input.values,#input.array + 1,input.array)
+    return input.array
+end)
+:addDoc{
+    text = "copies the contents of values to the end of array, then returns array"
+}
 
 
 

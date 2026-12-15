@@ -205,3 +205,5 @@ if Invoke.ENABLE and (avatar:getPermissionLevel() == "MAX" or Invoke.LOWER_PERMI
     end,"InvokeInitialize")
 
 end
+
+return Text

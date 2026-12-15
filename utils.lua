@@ -447,8 +447,21 @@ function Utils.table.map(t,f,out)
     out[key] = f(value,key)
   end
   return out
+end
 
-  
+
+
+---@generic T
+---@param t T
+---@param out T?
+---@return T
+function Utils.table.copy(t,out)
+  out = out or {}
+  for key, value in pairs(t) do
+    out[key] = value
+  end
+  return out
+
 end
 
 ---
@@ -510,6 +523,8 @@ function Utils.table.equals(a,b)
   end
   return true
 end
+
+
 
 
 ---@package

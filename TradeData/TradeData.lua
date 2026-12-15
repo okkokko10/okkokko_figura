@@ -53,7 +53,6 @@ function TradeData.RESET_DATABASE()
 end
 
 
-local LoadedChunks = {}
 
 
 
@@ -314,9 +313,6 @@ function TradeData.skull_render(delta, block, item, entity, mode)
         local vh = Utils.vectorHash(pos)
         if not Utils.tick.first_frame_for(vh) then return end
         TradeData.registerCoord(pos + vec(0,1,0))
-
-        
-
         TradeData.tryChunks()
         if TradeData.database.was_updated then
             TradeData.database.was_updated = false

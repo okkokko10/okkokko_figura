@@ -11,10 +11,14 @@ local playerTrackedFunctions = {}
 --- the sign signifies whether it is on or off
 --- nil means it's uninitialized.
 
-function playerTrackedFunctions.update(old,truth)
+function playerTrackedFunctions.update(old,truth,old_truth)
     if not old then
         old = 0
     end
+    if type(truth) ~= "boolean" then -- temporary solution to implement detecting change in a value
+        truth = truth ~= old_truth
+    end
+
     if truth then
         if old < 0 then
             old = 0
@@ -53,7 +57,8 @@ function playerTrackedMetatable:update(plr,truth)
     
     
     local name = plr:getUUID()
-    self[name] = playerTrackedFunctions.update(self[name],truth)
+    self[name] = playerTrackedFunctions.update(self[name],truth,self.old_truths[name])
+    self.old_truths[name] = truth
 end
 
 
@@ -97,7 +102,7 @@ Invoke.triggers = {}
 ---@param func fun(plr:Entity):boolean
 function Invoke.registerPlayerTracked(key,func)
     Invoke.playerTrackedFuncs[key] = func
-    Invoke.triggers[key] = setmetatable({},playerTrackedMetatable)
+    Invoke.triggers[key] = setmetatable({old_truths = {}},playerTrackedMetatable)
     
     func = nil
     local w =  Invoke.triggers[key]
@@ -229,6 +234,14 @@ Invoke.registerPlayerTracked("open",function (plr)
     local w = Invoke.extract(plr,1) or Invoke.extract(plr,2)
     -- log(w, w and w:isOpen())
     return w and w:isOpen()
+end)
+
+--- while.page detects that the page has changed this tick. it also triggers when the clipboard is put into hand at the page.
+--- off.page should trigger one tick after on.page, while change.page triggers on both
+Invoke.registerPlayerTracked("page",function (plr)
+    local w = Invoke.extract(plr,1) or Invoke.extract(plr,2)
+    -- log(w, w and w:isOpen())
+    return w and w:selectedPageIndex()
 end)
 
 

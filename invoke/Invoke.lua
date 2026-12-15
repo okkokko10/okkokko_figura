@@ -20,8 +20,8 @@ local Clipboard = require"./Writing"
 ---@alias ibool integer
 
 ---@class ClipboardLine
----@field text string
----@field icon table
+---@field text string|table
+---@field icon table | {id: Minecraft.itemID, count: integer}
 ---@field item_amount number
 ---@field checked ibool
 
@@ -462,15 +462,21 @@ function Invoke:runPage(index)
     -- if not current_page then
     --     return
     -- end
-    for word in self.content:pageIter(index) do
+    self.env_page_index = index
+    for word, line_number in self.content:pageIter(index) do
+        self.env_line_index = line_number
         local dt = self:parse_line(self:substitute(word,index))
         if dt then
             self:execute(dt)
         end
         if self.canceledEarly then
+            self.env_page_index = nil
+            self.env_line_index = nil
             return
         end
     end
+    self.env_page_index = nil
+    self.env_line_index = nil
 end
 Invoke.erroredPlayers = {}
 
@@ -546,7 +552,10 @@ function Invoke.readPlayers()
     for name, plr in pairs(players) do
         local content = Invoke.extract(plr) or Invoke.extract(plr,2)
         if content then
-            pcall(Invoke.contents,Invoke.newInstance(content,plr))
+            local s,r =  pcall(Invoke.contents,Invoke.newInstance(content,plr))
+            if not s then
+                Utils.meta.log_once("Invoke.contents error:",r)
+            end
             -- Invoke:contents(content,plr)
         end
     end

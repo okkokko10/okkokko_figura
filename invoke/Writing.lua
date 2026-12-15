@@ -20,6 +20,8 @@ function Writing:pageIter(index)
     end
     local i = 0
     local f = Utils.nop
+    ---@return string|nil line
+    ---@return integer|nil i true line number, regardless of skipped lines and multiple lines per line. -- todo: does this break anything?
     return function ()
         local w
         repeat
@@ -38,7 +40,7 @@ function Writing:pageIter(index)
             end
         until not (w and self:lineDisabled(w))
 
-        return w
+        return w, i
     end
 end
 
@@ -117,13 +119,23 @@ end
 
 
 --- overrideable
----@param page unknown
+---@param page unknown|ClipboardLine[]
 ---@param i integer
 ---@return string|nil text exists if the line exists
 ---@return boolean not_skipped whether this should not be skipped. is true if the line does not exist (to exit the loop)
 function Clipboard:getPageLine(page,i)
     local line = page[i]
-    return line and line.text, (not line) or line.checked ~= 1
+    if line then
+        local text = line.text
+        if type(text) == "string" then
+            return text, line.checked ~= 1
+        end
+        assert(type(text) == "table")
+        text = text.insertion or text.text or ""
+        return text, line.checked ~= 1
+    else
+        return nil, true
+    end
 end
 
 --- overrideable

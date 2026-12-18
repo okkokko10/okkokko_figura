@@ -41,7 +41,7 @@ end
 
 
 
-Scan.visual = models:newPart("ScanVisual")
+Scan.visual = models:newPart("ScanVisual"):setVisible(false)
 Scan.visual_item = Scan.visual:newBlock("red_stained_glass"):setBlock("red_stained_glass"):setLight(15,15)
 
 Scan.gui = models:newPart("ScanGui","GUI"):setPos(-client.getScaledWindowSize().xy_*vec(0.1,0.5,1))

@@ -35,6 +35,9 @@ if false then
     TestCompass:newItem("Item"):setItem("minecraft:green_stained_glass")--:setScale(1/16)
 end
 
+---@type ItemTask
+local eye_pane
+
 -- local eye_text
 local Eyes = Positioning.make.entityFollower(
 {
@@ -54,11 +57,12 @@ local Eyes = Positioning.make.entityFollower(
         end
     end
 
-    },"FreecamEyes",2):moveTo(TestCompass):setParentType()
+    },"FreecamEyes",2):moveTo(TestCompass):setParentType("None")
 local Eyes2 = Eyes:newPart("inner"):setRot(0,180,0)
 
+
 eye_text = Eyes2:newText("face"):setText("O_O"):setAlignment("CENTER"):setSeeThrough(true):setPos(0,4.5,0)
-local eye_block = Eyes:newItem("block"):setItem("blue_stained_glass_pane"):setScale(0.75)
+eye_pane = Eyes:newItem("block"):setItem("blue_stained_glass_pane"):setScale(0.75)
 
 
 function pings.setEyes(text,color,rotate)

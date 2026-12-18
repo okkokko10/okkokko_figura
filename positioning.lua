@@ -126,6 +126,30 @@ function Positioning.functions.followEntity(entity,followRot)
     end
 end
 
+ENTITY_FOLLOWING_Y = 100
+
+
+--- in preRender, as a root World part.
+---@return PreRenderFunction
+function Positioning.functions.followPlayerXZ()
+
+    return function(delta, ctx, part)
+
+        local ent = player
+        if not player:isLoaded() then  
+            Positioning.setActive(part,false)
+            return end
+        -- root:setPreRender(function (delta,ctx,part) part:setPos(16*(player:getPos(delta))) end)
+        local b = Utils.Sublevel.sableSublevelToWorld(player:getPos(delta))
+        if b then
+            local qq = b.x_z + vec(0,ENTITY_FOLLOWING_Y,0)
+            part:setPos(PS*qq)
+        end
+        Positioning.setActive(part,true)
+    end
+end
+
+
 --- in preRender, as a root World part.
 ---@param entity Entity
 ---@return PreRenderFunction
@@ -342,6 +366,8 @@ Positioning.parts.PlayerFollower = Positioning.make.entityFollower(require"playe
 Positioning.parts.PlayerFollowerYaw = Positioning.make.entityFollower(require"playerValues","PlayerFollowerYaw",1):moveTo(Utils.ID.field.FollowMe)
 Positioning.parts.PlayerFollowerFull = Positioning.make.entityFollower(require"playerValues","PlayerFollowerFull",2):moveTo(Utils.ID.field.FollowMe)
 Positioning.parts.PlayerFollowerBody = Positioning.make.entityFollower(require"playerValues","PlayerFollowerBody","body"):moveTo(Utils.ID.field.FollowMe)
+Positioning.parts.PlayerFollowerPlane = models:newPart("PlayerFollowerPlane","World")
+            :setPreRender(Positioning.functions.followPlayerXZ()):moveTo(Utils.ID.field.FollowMe)
 
 
 

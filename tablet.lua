@@ -75,8 +75,8 @@ function Utils.math.setPosScaleFromEndpoints(target,pos1,pos2,posScaling,scaleSc
     return (target --[[@as HasSetScalePos]]):setPos((posScaling or PS)*a):setScale((scaleScaling or 1) * b)
 end
 
----@class ItemTask: HasGetSetScalePos
----@field [string] any
+-- -@class ItemTask: HasGetSetScalePos
+-- -@field [string] any
 
 ---@class Tablet
 ---@field part ModelPart

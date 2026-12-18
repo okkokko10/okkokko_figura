@@ -101,6 +101,7 @@ end
 
 
 function events.mouse_scroll(dir)
+    if not Grabbing.GUI:getVisible() then return end
     local old = Grabbing.ontoIndex
     local control = Grabbing.isGrabbing() and Grabbing.canAffixTo or Grabbing.canGrab
     local selected

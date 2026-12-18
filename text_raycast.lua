@@ -14,7 +14,7 @@ text_cursor:newItem("glass"):setItem("red_wool"):setScale(2/PS)
 Utils.ID.field.text_cursor = text_cursor
 
 
-local DEBUG = true
+local DEBUG = false
 
 ---comment
 ---@param modelPart ModelPart

@@ -355,6 +355,74 @@ function Testing.json.main()
     Testing.json.obj2 = obj2
 end
 
+function Testing.json.character1()
+    
+    local p = string.char(0xA0,0x10,0x51,1)
+    -- log("ࠐ")
+    local cg = "ࠐ"
+    -- log(string.match("a" .. "ࠐ" .. "b", "(ࠐ.)"))
+    local wee = string.char(string.byte(cg))
+    -- logJson("\n")
+    local ea = string.match(cg,".*"..wee..".*")
+    logJson("..,",ea) -- huh? this reverses the text direction?
+    logJson("\n")
+    logJson("..+ࠐ")
+end
+function Testing.json.builders()
+    local b = json.newBuilder()
+end
+
+function Testing.json.config()
+
+    local w = json.newArray()
+    w:add("abcd")
+    log(w,toJson(w))
+    config:setName("test_json"):save("ABCD",w)
+    config:setName("test_json"):save("ABCD2",toJson(w))
+    config:setName("test_json"):save("3",{x={y={2}}})
+end
+-- Testing.json.config()
+
+Testing.items = {}
+
+Testing.items.example_item = {id="minecraft:grass_block",count=1}
+
+
+--- creating an item from the form it's in in an inventory
+function Testing.items.fromEntityModel()
+    local inp = {id = "create:wand_of_symmetry"}
+    local g = models:newPart("itemCreatorEntity"):remove():newEntity("enti"):setNbt("minecraft:armor_stand",
+        toJson{HandItems = {inp}}
+    ):asEntity():getItem(1)
+    log(g)
+end
+
+
+function Testing.items.fromItemModel()
+    -- local item_creator_item = item_creator_part:newItem("item")
+    -- it doesn't seem to have any advantage 
+    -- world.newItem():getBlockstate()
+end
+
+
+--- yes.
+function Testing.items.editable()
+    local nbt = player:getNbt()
+    nbt.Inventory[1] = Testing.items.example_item
+    -- item_creator_entity:setNbt()
+    log(nbt.Inventory[1])
+end
+-- events.ENTITY_INIT:register(Testing.items.editable)
+
+
+-- Testing.items.fromEntityModel()
+
+-- Testing.json.character1()
+
+
+Testing.file = {}
+
+
 function Testing.active3()
     -- Testing.json.main()
 

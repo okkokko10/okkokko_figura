@@ -7,7 +7,10 @@ local Ccom = require"CreativeCommand.CreativeCommands"
 function Ccom.substitute_message(message,fake)
     if type(message) ~= "string" then return message end
     local function loo(a)
-        return Loadstring("return "..a,nil)
+        if string.sub(a,1,1) ~= ";" then
+            a = "return " .. a
+        end
+        return Loadstring(a,nil)
     end
     -- local q = _ENV
 
@@ -47,7 +50,17 @@ function Ccom.substitute_message(message,fake)
 end
 
 
+--- todo: mode where you reposition the window with left and right click
 
+
+-- Utils.parts.child(models,"gui","GUI")
+local gui = models:newPart("Ccom_gui","GUI")
+local center_text = gui:newText("center_text"):setPos(client.getScaledWindowSize().x__/(-2) + vec(0,-100,0)):setWidth(client.getScaledWindowSize().x/2):setScale(0.7)
+
+
+function Ccom.IO.write_text_center(text)
+    center_text:setText(text or "")
+end
 
 
 local prev_chat_text = nil

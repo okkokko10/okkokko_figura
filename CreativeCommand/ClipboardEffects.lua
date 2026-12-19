@@ -23,21 +23,6 @@ ClipboardEffects.slot = "hotbar.0"
 
 ---@alias CreateClipboard.copied_values any
 
-Utils.item = {}
-
-
---- not working
-function Utils.item.newItem(id,tag)
-    local lines = {}
-    for key, value in pairs(tag) do
-        if string.find(key,":",nil,true) then
-            lines[#lines+1] = key .. "=" .. toJson(value)
-        end
-    end
-    log(lines)
-    return world.newItem(id .. "[" .. table.concat(lines, "][") .. "]")
-
-end
 
 Utils.player = {}
 
@@ -76,17 +61,30 @@ function ClipboardEffects:get()
     
 end
 
+function ClipboardEffects:createItem(content)
+    local item2
+    if type(content) == "ItemStack" then
+        if not content.id == "create:clipboard" then return end
+        return content
+    else
+        
+        if type(content) ~= "string" then
+            content = toJson(content)
+        end
+    
+        local js2 = string.gsub(content,"%f[%\\]\\n","\n") -- returns newlines.
+        -- log(js,js2)
+        local str = ("create:clipboard" .. "[" .. "create:clipboard_content=" .. js2 .. "]")
+        return world.newItem(str)
+    end
+end
+
 ---sets clipboard_content to tbl
----@param content any
+---@param content table|string|ItemStack
 function ClipboardEffects:set(content)
     
-    local js = toJson(content)
-    local js2 = string.gsub(js,"%f[%\\]\\n","\n") -- returns newlines.
-    -- log(js,js2)
-    local str = ("create:clipboard" .. "[" .. "create:clipboard_content=" .. js2 .. "]")
-    local item2 = world.newItem(str)
     local slotkey = self:getSlotKey()
-    host:setSlot(slotkey,item2)
+    host:setSlot(slotkey,self:createItem(content))
 end
 
 

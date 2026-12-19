@@ -83,7 +83,7 @@ function ClipboardIO:refresh()
 end
 function ClipboardIO:flush()
     -- self.old_content = self.content -- todo: what if you don't flush and this is mutated
-    ClipboardEffects:set(self.content)
+    ClipboardEffects:set(Utils.json.deliteralize_toJson(self.content))
     return self
 end
 
@@ -238,6 +238,24 @@ function ClipboardIO:write_lines(lines)
 end
 
 
+---currently does not support self-reference
+---@param a any
+---@param b any
+---@return boolean
+function Utils.table.deepEquals(a,b)
+    if type(a) ~= "table" or type(b) ~= "table" then
+        return a == b
+    end
+    for key, value in pairs(b) do
+        if a[key] == nil then return false end
+    end
+    for key, value in pairs(a) do
+        if not Utils.table.deepEquals(value,b[key]) then return false end
+    end
+    return true
+end
+
+
 
 function ClipboardIO:copied_values()
     return self.content.copied_values
@@ -250,7 +268,7 @@ function ClipboardIO:hasChanged(property)
     end
     local old = assert(property)(self:old())
     local new = property(self)
-    return toJson(new) ~= toJson(old), new, old -- could be replaced with a proper comparison?
+    return not Utils.table.deepEquals(new,old), new, old
 end
 
 ---removes the page and returns it
@@ -290,6 +308,37 @@ end
 
 --- idea: have the form of the copied values in one line and then substitutable values later
 --- have the substitutable values also be substitutable, in an inverted stack
+
+
+
+Utils.json = {}
+
+
+Utils.json.default_sentinel = "#E&Ad3="
+
+---deliteralize(toJson({abc=literalize(toJson(x))})) == toJson({abc = x})
+---@param json_str string
+---@param sentinel string?
+---@return string
+function Utils.json.literalize(json_str,sentinel)
+    -- idea: contain an escaping character so that it's only detected 1 layer deep,
+    sentinel = sentinel or Utils.json.default_sentinel
+    return string.format("<%s\\<%s>%s\\>",sentinel,json_str,sentinel)
+    -- return "<".. sentinel .. "<" .. json_str .. ">" .. sentinel .. ">"
+end
+
+
+function Utils.json.deliteralize(outer_json_str,sentinel)
+    sentinel = sentinel or Utils.json.default_sentinel
+    return string.gsub(outer_json_str,('"<%s\\\\<(.-)>%s\\\\>"'):format(sentinel,sentinel),function (x)
+        return parseJson('"' .. x .. '"')
+    end)
+end
+
+function Utils.json.deliteralize_toJson(obj,sentinel)
+    return Utils.json.deliteralize(toJson(obj),sentinel)
+end
+
 
 
 --- 
@@ -351,11 +400,13 @@ function ClipboardEffects.utils.substitutionPicks2(obj)
 end
 
 
-Utils.json = {}
-
+function ClipboardEffects.utils.from_shorthand(str)
+    
+    return str
+end
 
 ---
----@param iter fun(i: integer):string
+---@param iter fun(i: integer):string?
 ---@return string[]
 function ClipboardEffects.utils.substituteBack(iter)
     local out = {}
@@ -363,15 +414,20 @@ function ClipboardEffects.utils.substituteBack(iter)
 
     local function f()
         local cur = pointer
+        local st = iter(cur)
         pointer = pointer + 1
-        out[cur] = string.gsub(iter(cur),"@",f)
+        if not st then
+            return
+        end
+        out[cur] = ClipboardEffects.utils.from_shorthand(string.gsub(st,"@",f))
         return out[cur]
     end
     f()
     return out
 end
 
---- program
+
+--- PROGRAM
 --- moves copied_values to pointer, with substitutions
 function ClipboardIO:write_copied()
     local copied = self:copied_values()
@@ -379,40 +435,99 @@ function ClipboardIO:write_copied()
     self:write_line(w,{id="create:clipboard",count=1})
     for index, value in ipairs(replacements) do
         local icon
-        if type(value) == "table" and value.id then
-            icon = value
+        if type(value) == "table" and value.id then -- recognizes as an item
+            -- icon = value
         end
         self:write_line(toJson(value),icon)
     end
     return self
 end
-function ClipboardIO:read_substitutions()
 
-    local s = self:text()
-    local l = self:line_pos()
-    -- self:skip(-1)
+--- todo: make it so :write_copied() can be made with chaining this and writing self:copied_values() plainly
+function ClipboardIO:form_substitutions()
+    error "not implemented"
+end
 
-    local sbt = ClipboardEffects.utils.substituteBack(function (i)
-        return self:skip():text() or "NOT FOUND"
-    end)
-    self:to_line(l)
+function ClipboardIO.validate_copied_values(json_str)
+    return pcall(ClipboardEffects.createItem, ClipboardEffects,'{"copied_values":' ..json_str .. ',"pages":[],"type":"written","previously_opened_page":0,"read_only":0}')
+end
 
-    for index, value in ipairs(sbt) do
-        self:skip()
-        local prs = parseJson(value)
-        if type(prs) == "table" and prs.id then
-            self:set_icon(prs)
-        end
-    end
-    self:to_line(l)
-    self:set_line(sbt[1])
 
+function ClipboardIO:push_pos()
+    self._pos_stack = {pointer_line = self.pointer_line, pointer_page = self.pointer_page, next = self._pos_stack}
+    return self
+end
+function ClipboardIO:pop_pos()
+    self.pointer_page = self._pos_stack.pointer_page
+    self.pointer_line = self._pos_stack.pointer_line
+    self._pos_stack = self._pos_stack.next
+    return self
+end
+function ClipboardIO:swap_pos()
+    self.pointer_page,self._pos_stack.pointer_page = self._pos_stack.pointer_page,self.pointer_page
+    self.pointer_line,self._pos_stack.pointer_line = self._pos_stack.pointer_line,self.pointer_line
     return self
 end
 
 
+function ClipboardIO:write_cv(json_str)
+    json_str = json_str or self:text()
+    local sj,js = pcall(parseJson, json_str)
+    if not sj then return self end
+    
+    local s, r = ClipboardIO.validate_copied_values(json_str)
+    if s then
+        -- logJson("write_cv: ",json_str)
+        self.content.copied_values = js -- Utils.json.literalize(json_str)
+    else
+        logJson("\nfail\n", json_str,"\n",r)
+    end
+    return self
+end
 
-function ClipboardIO:execute_program()
+
+--- PROGRAM
+function ClipboardIO:read_substitutions()
+
+    local s = self:text()
+    self:skip(-1)
+    local l = self:line_pos()
+
+
+    local sbt = ClipboardEffects.utils.substituteBack(function (i)
+        return self:skip():text()
+    end)
+    -- logTable(sbt)
+    self:to_line(l)
+
+    for index, value in ipairs(sbt) do
+        self:skip()
+        local s, prs = pcall(parseJson,value)
+        if s and type(prs) == "table" and prs.id then
+            local e, w = Utils.item.validate_item(value)
+            if e then
+                self:set_icon(prs)
+            else
+                -- log(w)
+                self:set_icon({id = "minecraft:barrier", count = 1})
+            end
+        end
+    end
+    self:skip():set_line(sbt[1])
+    -- self:to_line(l)
+
+    return self
+end
+
+function ClipboardIO:isChecked()
+    return (self:line() or {}).checked == 1
+end
+
+--- todo: integrate with redstone link scanning (maybe store data on a clipboard)
+
+
+--- PROGRAM
+function ClipboardIO:execute_program1()
     
     -- self:refresh()
 
@@ -420,7 +535,9 @@ function ClipboardIO:execute_program()
     if self:text() ~= "Clipboard program" then
         return
     end
-    self.spa = self:selectedPageIndex()
+    if self:selectedPageIndex() == 1 then
+        return
+    end
 
     self:to_selected()
 
@@ -431,35 +548,64 @@ function ClipboardIO:execute_program()
     local changed_selectedPage,new_sp,old_sp = self:to_selected():hasChanged(self.page)
 
     if changed_selectedPage then
-        local ns = toJson(new_sp)
-        local os = toJson(old_sp)
-        log(ns)
-        log(os)
-        logJson("\n",ns, "\n\n", os, "\n",os == ns, "\n\n")
+        
     end
 
     if changed_selectedPageIndex or changed_selectedPage then
 
-        self:read_substitutions()
-
+        self:to_selected()
+        
+        -- self:read_substitutions()
+        if not self:isChecked() then
+            self:execute()
+        end
         self:flush()
+        
     end -- materializes cybergoggles page change
 
 
     if changed_copied_values then
-        logJson("changed ")
-        logJson(" ", self.spa)
-        logJson(" ", self:selectedPageIndex())
+        -- logJson("changed ")
+        -- logJson(" ", self:selectedPageIndex())
         self:to_selected()
-        logJson(" ", self.pointer_page)
+        -- logJson(" ", self.pointer_page)
         self:next_page()
-        logJson(" ", self.pointer_page)
-        self:insert_page{ClipboardEffects.utils.make_clipboardLine("test2")}:end_page():write_copied():set_selectedPageIndex():flush()
+        self:insert_page{ClipboardEffects.utils.make_clipboardLine("|copyvalue")}
+        :end_page()
+        :push_pos()
+        :write_copied()
+        :pop_pos()
+        :read_substitutions()
+        :set_selectedPageIndex():flush()
         
     end
+end
 
+---PROGRAM
+function ClipboardIO:copyvalue()
+    return self:skip():read_substitutions():write_cv()
+    -- self:execute("|skip|read_substitutions|flush|write_cv")
+end
 
+--- todo: press ITEM_KEYBIND+Num (maybe R?) to check/uncheck lines on the clipboard
 
+--- |read_substitutions|write_cv
+
+function ClipboardIO:execute(t)
+    t = t or self:text()
+    
+    if not t then return end
+    -- logJson("\n")
+    for start,sep,a in string.gmatch(t,"%f[^|]%s*([^|%s]*)%s*(:?)(.-)%f[|\0]") do
+        --- modeled after >>>call
+        -- logJson("|",start,sep,a)
+        if sep ~= "" then
+            local vars3 = parseJson("[" .. a .. "]")
+            self[start](self,table.unpack(vars3))
+        else
+            self[start](self)
+        end
+    end
 end
 
 
@@ -495,7 +641,7 @@ if host:isHost() then
             return
         end
 
-        Clipboard_me:execute_program()
+        Clipboard_me:execute_program1()
 
 
 

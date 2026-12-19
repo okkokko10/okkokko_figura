@@ -141,15 +141,6 @@ local texts = ""
 Ccom.IO.listen_next = false
 Ccom.IO.copying = false
 
--- Utils.parts.child(models,"gui","GUI")
-local gui = models:newPart("Ccom_gui","GUI")
-local center_text = gui:newText("center_text"):setPos(client.getScaledWindowSize().x__/(-2) + vec(0,-100,0)):setWidth(client.getScaledWindowSize().x/2)
-
-
-function Ccom.IO.write_text_center(text)
-    center_text:setText(text or "")
-end
-
 
 local thread = Intercept_sable_info:instance()
 

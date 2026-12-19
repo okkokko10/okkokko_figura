@@ -9,6 +9,7 @@
 --- displays info prettily using the system used by schematicannon material lists.
 
 
+--- todo: commands that cycle through a color
 
 
 
@@ -75,6 +76,19 @@ function ClipboardEffects:get()
     
 end
 
+---sets clipboard_content to tbl
+---@param content any
+function ClipboardEffects:set(content)
+    
+    local js = toJson(content)
+    local js2 = string.gsub(js,"%f[%\\]\\n","\n") -- returns newlines.
+    -- log(js,js2)
+    local str = ("create:clipboard" .. "[" .. "create:clipboard_content=" .. js2 .. "]")
+    local item2 = world.newItem(str)
+    local slotkey = self:getSlotKey()
+    host:setSlot(slotkey,item2)
+end
+
 
 ---comment
 ---@param fun fun(content:table):table
@@ -82,23 +96,9 @@ function ClipboardEffects:update(fun)
     local content, slotkey = self:get()
     if not content then return end
     ---@cast slotkey -?
-    local tbl = fun(content or {})
+    local tbl = fun(content)
     if tbl then
-        -- item.getTag()
-        -- log((toJson(item.tag)))
-        -- log(item:toStackString())
-        -- local item3 = world.newItem(item:toStackString())
-        -- log(item3:toStackString())
-        local js = toJson(tbl)
-        local js2 = string.gsub(js,"%f[%\\]\\n","\n") -- returns newlines.
-        -- log(js,js2)
-        local str = ("create:clipboard" .. "[" .. "create:clipboard_content=" .. js2 .. "]")
-        local item2 = world.newItem(str)
-        -- log(item == item2,item == item)
-        -- log(getmetatable(item2.tag))
-        -- item2.tag["create:clipboard_content"] = tbl
-        host:setSlot(slotkey,item2)
-        
+        ClipboardEffects:set(tbl)
     end
 end
 function ClipboardEffects:updateNothing()
@@ -120,14 +120,6 @@ function ChangeItem()
     -- local item2 = world.newItem((item.id..(toJson(item.tag))))
     -- host:setSlot("hotbar.0",Utils.item.newItem(item.id,(host:getSlot("weapon.mainhand").tag)))
     -- return item2.tag
-end
-
----sets clipboard_content to tbl
----@param content any
-function ClipboardEffects:set(content)
-    self:update(function(old_content)
-        return content
-    end)
 end
 
 
@@ -181,35 +173,84 @@ end
 function ClipboardEffects:copied_values_get()
     return (ClipboardEffects:get() or {}).copied_values
 end
+
+--- creates a copy that is deep along the given path
+--- creates a copy of the t where out[key] = copyByPath(t[key],...)
+--- for nested read-only tables, or tables you don't want to modify
+--- issue: if a value is missing it is still initialized in its parent as an empty table
+---@param out table?
+---@param t table
+---@param key any
+---@param ... any
+function Utils.table.copyAlongPath1(out,t,key,...)
+    if not t then
+        return
+    end
+    out = Utils.table.copy(t,out)
+    if key then
+        out[key] = {}
+        return out,Utils.table.copyAlongPath1(out[key],t[key],...)
+    else
+        return out
+    end
+end
+
+--- 
+--- creates a copy that is deep along the given path
+--- also initializes nil to {}
+---@param t table
+---@param ... unknown
+---@return ...
+function Utils.table.copyAndInitAlongPath(t,...)
+    local out = Utils.table.copy(t)
+    local args = table.pack(...)
+    local outs = {out}
+    for i = 1, #args do
+        local k = args[i]
+        local w = Utils.table.copy(outs[i][k] or {})
+        outs[i][k] = w
+        outs[i + 1] = w
+    end
+    return table.unpack(outs)
+end
+
+
+-- --- creates a copy that is deep along the given path
+-- --- also initializes nil to {}
+-- ---@param t table
+-- ---@param value any
+-- ---@param ... unknown
+-- ---@return ...
+-- function Utils.table.copyAndInitAlongPathAndSet(t, value,...)
+
+    
+-- end
+
+
+
 ---
 function ClipboardEffects:insertLine(page,row,line)
     self:update(function(content)
-        local out = Utils.table.copy(content)
-        out.pages = Utils.table.copy(out.pages or {})
-        out.pages[page] = Utils.table.copy(out.pages[page] or {})
-        table.insert(out.pages[page],row,line)
+        local out, pages, pg = Utils.table.copyAndInitAlongPath(content,"pages",page)
+        table.insert(pg,row,line)
         return out
     end)
 end
 ---
 function ClipboardEffects:insertPage(pos,page,turnTo)
     self:update(function(content)
-        local out = Utils.table.copy(content)
-        out.pages = Utils.table.copy(out.pages or {})
-        table.insert(out.pages,pos,page)
-        -- out.pages[index] = Utils.table.copy(out.pages[index] or {})
+        local out, pages = Utils.table.copyAndInitAlongPath(content,"pages")
+        table.insert(pages,pos,page)
         if turnTo then
-            out.previously_opened_page = (pos or #out.pages) - 1
+            out.previously_opened_page = (pos or #pages) - 1
         end
         return out
     end)
 end
 function ClipboardEffects:removePage(pos)
     self:update(function(content)
-        local out = Utils.table.copy(content)
-        out.pages = Utils.table.copy(out.pages or {})
+        local out, pages = Utils.table.copyAndInitAlongPath(content,"pages")
         table.remove(out.pages,pos)
-        -- out.pages[index] = Utils.table.copy(out.pages[index] or {})
         return out
     end)
 end
@@ -217,13 +258,11 @@ end
 
 ---@param page integer
 ---@param row integer
----@param fun fun(inp:{text: string, checked: 0|1, item_amount: integer, icon: table}):{text: string, checked: 0|1, item_amount: integer, icon: table}?
+---@param fun fun(inp:ClipboardLine?):ClipboardLine?
 function ClipboardEffects:updateLine(page,row,fun)
     self:update(function(content)
-        local out = Utils.table.copy(content)
-        out.pages = Utils.table.copy(out.pages or {})
-        out.pages[page] = Utils.table.copy(out.pages[page] or {})
-        out.pages[page][row] = out.pages[page][row] and Utils.table.copy(out.pages[page][row] or {})
+        local out, pages, pg,rw = Utils.table.copyAndInitAlongPath(content,"pages",page,row)
+        -- out.pages[page][row] = out.pages[page][row] and Utils.table.copy(out.pages[page][row]) -- worked slightly differently
         out.pages[page][row] = fun(out.pages[page][row])
         return out
     end)
@@ -234,10 +273,8 @@ end
 ---@param line ClipboardLine
 function ClipboardEffects:setLine(page,row,line)
     self:update(function(content)
-        local out = Utils.table.copy(content)
-        out.pages = Utils.table.copy(out.pages or {})
-        out.pages[page] = Utils.table.copy(out.pages[page] or {})
-        out.pages[page][row] = line
+        local out, pages, pg = Utils.table.copyAndInitAlongPath(content,"pages",page)
+        pg[row] = line
         return out
     end)
 end
@@ -249,10 +286,8 @@ end
 ---@param lines ClipboardLine[]
 function ClipboardEffects:setLines(page,row,lines)
     self:update(function(content)
-        local out = Utils.table.copy(content)
-        out.pages = Utils.table.copy(out.pages or {})
-        out.pages[page] = Utils.table.copy(out.pages[page] or {})
-        Utils.table.move(lines,1,#lines,row,out.pages[page])
+        local out, pages, pg = Utils.table.copyAndInitAlongPath(content,"pages",page)
+        Utils.table.move(lines,1,#lines,row,pg)
         return out
     end)
 end
@@ -262,10 +297,8 @@ function ClipboardEffects:writeCopied(page,row)
     
     -- self:setLine(page,row,)
     self:update(function(content)
-        local out = Utils.table.copy(content)
-        out.pages = Utils.table.copy(out.pages or {})
-        out.pages[page] = Utils.table.copy(out.pages[page] or {})
-        out.pages[page][row] = {text = toJson(content.copied_values), checked = 0, item_amount = 0, icon = {}}
+        local out, pages, pg = Utils.table.copyAndInitAlongPath(content,"pages",page)
+        pg[row] = {text = toJson(content.copied_values), checked = 0, item_amount = 0, icon = {}}
         return out
     end)
 end

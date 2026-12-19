@@ -30,6 +30,7 @@ local Clipboard = require"./Writing"
 ---@field type string
 ---@field read_only ibool
 ---@field previously_opened_page integer
+---@field copied_values? any
 
 
 

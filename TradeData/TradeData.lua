@@ -50,6 +50,7 @@ TradeData.database = TradeData.newDatabase()
 
 function TradeData.RESET_DATABASE()
     TradeData.database = TradeData.newDatabase()
+    TradeData.database.LOGGING = true
 end
 
 
@@ -290,6 +291,13 @@ function TradeData.tryChunks()
         end
 
     end
+end
+
+
+
+function TradeData.displayedString()
+    
+    
 end
 
 

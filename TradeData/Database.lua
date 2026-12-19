@@ -9,6 +9,7 @@ local LOGGING = false
 ---@field indexes table
 ---@field i_indexes any[]
 ---@field indexing_hashes table
+---@field LOGGING boolean|fun(...)?
 local DB = {}
 DB.__index = DB
 
@@ -85,6 +86,7 @@ function DB:init_indexes(record,hash)
     end
 end
 
+--- shouldn't this check equality first to return early?
 ---@package
 function DB:update_indexing(record,hash,field,old,new)
     local indexing = self.indexes[field]
@@ -140,8 +142,12 @@ function DB:add(record)
         self:update_indexing(t,hash,key,old,value)
         t[key] = value
     end
-    if LOGGING then
-        logTable(t)
+    if self.LOGGING then
+        if type(self.LOGGING) == "function" then
+            self.LOGGING(t)
+        else
+            logTable(t)
+        end
     end
     return t
 end
@@ -155,7 +161,7 @@ function DB:update(record,field,value)
 end
 
 ---returns a set 
----@param field any
+---@param field `F`
 ---@param value any
 ---@return table
 function DB:index(field,value)
@@ -169,5 +175,13 @@ end
 function DB:index_table(field)
     return self.indexes[field]
 end
+
+--- todo: have a user interface
+function DB:Command(com)
+    
+end
+
+
+
 
 return DB

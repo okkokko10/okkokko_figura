@@ -340,8 +340,29 @@ function Testing.item_enchantments.item_hoverText_tellraw_only()
 end
 
 
+Testing.json = {}
+function Testing.json.main()
+    local obj = json.newObject()
+    obj:put("abc",4)
+    local obj2 = json.newObject()
+    local ser = json.newBuilder():build()
+    obj2:put("abc",4)
+    log(obj == obj2)
+    log(ser:deserialize(ser:serialize(obj)))
+    log(obj:size())
+    log(tostring(obj))
+    Testing.json.obj = obj
+    Testing.json.obj2 = obj2
+end
+
+function Testing.active3()
+    -- Testing.json.main()
+
+end
+
+
 function Testing.active()
-    Testing.active2()
+    Testing.active3()
 end
 
 

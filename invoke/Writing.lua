@@ -114,7 +114,7 @@ end
 
 --- overrideable
 function Clipboard:getPage(index)
-    return type(index) ~= "number" and index or self.content.pages[index]
+    return self.content.pages[index]
 end
 
 

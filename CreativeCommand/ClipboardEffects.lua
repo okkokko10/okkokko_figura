@@ -29,7 +29,12 @@ Utils.player = {}
 ---acts as player:getNbt() for now
 ---@return table
 function Utils.player.getNbt()
-    return player:getNbt()
+    local r, s = pcall(player.getNbt,player)
+    if r then
+        return s
+    else
+        return {}
+    end
 end
 
 ---fails when called for non-host
@@ -39,9 +44,12 @@ function Utils.player.getSelectedHotbarSlot()
 end
 
 
----@return string
+---@return string?
 function Utils.player.getSelectedHotbarSlot_string()
-    return "hotbar." .. tostring(Utils.player.getSelectedHotbarSlot())
+    local slt = Utils.player.getSelectedHotbarSlot()
+    if slt then
+        return "hotbar." .. tostring(slt)
+    end
 end
 
 
@@ -52,12 +60,15 @@ end
 function ClipboardEffects:get()
     if not host:isHost() then return end
     local slotkey = self:getSlotKey()
+    if not slotkey then
+        return
+    end
     local item = host:getSlot(slotkey)
     if item.id ~= "create:clipboard" then
         return
     end
     local content = item.tag["create:clipboard_content"]
-    return content,slotkey
+    return content,slotkey--,item
     
 end
 
@@ -84,7 +95,9 @@ end
 function ClipboardEffects:set(content)
     
     local slotkey = self:getSlotKey()
-    host:setSlot(slotkey,self:createItem(content))
+    local item = self:createItem(content)
+    host:setSlot(slotkey,item)
+    return item
 end
 
 

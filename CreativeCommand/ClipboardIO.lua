@@ -45,7 +45,7 @@ ClipboardEffects.ClipboardIO = ClipboardIO
 
 function ClipboardIO.open()
     
-    local content = Utils.table.deepCopy(ClipboardEffects:get())
+    local content = Utils.table.deepCopy((ClipboardEffects:get()))
     if not content then
         return
     end
@@ -71,11 +71,12 @@ end
 
 
 function ClipboardIO:refresh()
-    local content = Utils.table.deepCopy(ClipboardEffects:get())
+    local content = Utils.table.deepCopy((ClipboardEffects:get()))
     if content then
         self:to()
         self:recordOld()
         self.content = content
+        self.flushed = false
         return self
     else
         return
@@ -83,7 +84,8 @@ function ClipboardIO:refresh()
 end
 function ClipboardIO:flush()
     -- self.old_content = self.content -- todo: what if you don't flush and this is mutated
-    ClipboardEffects:set(Utils.json.deliteralize_toJson(self.content))
+    local item = ClipboardEffects:createItem(Utils.json.deliteralize_toJson(self.content))
+    self.flushed = item
     return self
 end
 
@@ -525,6 +527,9 @@ end
 
 --- todo: integrate with redstone link scanning (maybe store data on a clipboard)
 
+--- todo: "locked" values: when you store a copyvalue from the world, in this mode the current page takes on that copyvalue only in the unlocked parts.
+---       For when you want to change the first frequency but not the second 
+
 
 --- PROGRAM
 function ClipboardIO:execute_program1()
@@ -535,9 +540,14 @@ function ClipboardIO:execute_program1()
     if self:text() ~= "Clipboard program" then
         return
     end
-    if self:selectedPageIndex() == 1 then
+    if self:skip():hasChanged(self.text) then -- if the second line of the first page is different, don't do anything. it's an identifier for a clipboard
         return
     end
+
+    -- if self:selectedPageIndex() == 1 then
+    --     return
+    -- end
+    -- local changed_copied_values = self:hasChanged(self.copied_values)
 
     self:to_selected()
 
@@ -551,17 +561,23 @@ function ClipboardIO:execute_program1()
         
     end
 
-    if changed_selectedPageIndex or changed_selectedPage then
-
-        self:to_selected()
-        
-        -- self:read_substitutions()
-        if not self:isChecked() then
-            self:execute()
+    if self:selectedPageIndex() == 1 then
+        if changed_selectedPageIndex then
+            self:flush()
         end
-        self:flush()
-        
-    end -- materializes cybergoggles page change
+    else
+        if (changed_selectedPageIndex or changed_selectedPage) then
+    
+            self:to_selected()
+            
+            -- self:read_substitutions()
+            if not self:isChecked() then
+                self:execute()
+            end
+            self:flush()
+            
+        end -- materializes cybergoggles page change
+    end
 
 
     if changed_copied_values then
@@ -577,8 +593,8 @@ function ClipboardIO:execute_program1()
         :pop_pos()
         :read_substitutions()
         :set_selectedPageIndex():flush()
-        
     end
+    return changed_selectedPageIndex
 end
 
 ---PROGRAM
@@ -627,21 +643,43 @@ end
 
 
 
-
+---@type ClipboardIO?
 Clipboard_me = nil
 
-if host:isHost() then
+local ENABLED = true
+
+local last_hotbarslot
+
+if host:isHost() and ENABLED then
     events.TICK:register(function ()
+        if Keybind_ctrl:isPressed() then return end
+
+        local hb = Utils.player.getSelectedHotbarSlot()
+        if hb ~= last_hotbarslot then
+            last_hotbarslot = hb
+            Clipboard_me = nil
+        end
+        
         if not Clipboard_me then
             Clipboard_me = ClipboardIO.open()
         else
             Clipboard_me = Clipboard_me:refresh()
+            -- Clipboard_me.flushed = false
         end
         if not Clipboard_me then
             return
         end
 
-        Clipboard_me:execute_program1()
+        local changed_selectedPageIndex = Clipboard_me:execute_program1()
+        if Clipboard_me.flushed then
+            local local_clipboard = host:getSlot(ClipboardEffects:getSlotKey())
+            -- logJson("flushed,", " ")
+            host:setActionbar("flushed")
+            if Extra.transfer_clipboard_content_locally(Clipboard_me.flushed,local_clipboard) or changed_selectedPageIndex then
+                Extra.sendClipboardEditPacket(hb,local_clipboard)
+                host:setActionbar("packet sent")
+            end
+        end
 
 
 
